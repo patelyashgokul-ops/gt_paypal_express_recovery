@@ -1,6 +1,9 @@
 from unittest.mock import patch
 
 from odoo.tests import tagged
+from odoo.tools import mute_logger
+from odoo.addons.payment.tests.http_common import PaymentHttpCommon
+from odoo.addons.payment_paypal import const
 from odoo.addons.payment_paypal.controllers.main import PaypalController
 
 from ..controllers import RecoveryPaypalController
@@ -93,3 +96,28 @@ class TestNative(RecoveryCommon):
             self.assertEqual(case.paypal_capture_id, "CAP01")
             self.assertEqual(case.transaction_id.state, "draft")
             self.assertEqual(len(case.transaction_id.gt_recovery_ids), 1)
+
+
+@tagged("post_install", "-at_install")
+class TestWalletHttp(RecoveryCommon, PaymentHttpCommon):
+    @mute_logger("odoo.addons.payment_paypal.controllers.main", "odoo.http")
+    def test_capture_route_requires_native_verification(self):
+        case = self.track("HTTPORDER")
+        data = self.notification(case, "HTTPCAPTURE")
+        url = self._build_url(const.WEBHOOK_ROUTE)
+        self.api_mock.reset_mock()
+        self.api_mock.return_value = {"verification_status": "FAILURE"}
+        self.assertEqual(self._make_json_request(url, data).status_code, 403)
+        self.assertFalse(case.paypal_capture_id)
+        queue = self.env["payment.data"].sudo()
+        domain = [("transaction_id", "=", case.transaction_id.id)]
+        self.assertFalse(queue.search_count(domain))
+        self.api_mock.return_value = {"verification_status": "SUCCESS"}
+        self.assertEqual(self._make_json_request(url, data).status_code, 200)
+        self.assertEqual(self.api_mock.call_count, 2)
+        for call in self.api_mock.call_args_list:
+            self.assertEqual(call.args[1:3], ("POST", "/v1/notifications/verify-webhook-signature"))
+        self.assertEqual(case.paypal_capture_id, "HTTPCAPTURE")
+        self.assertEqual(case.paypal_order_id, "HTTPORDER")
+        self.assertEqual(queue.search_count(domain), 1)
+        self.assertFalse(case.event_ids)
