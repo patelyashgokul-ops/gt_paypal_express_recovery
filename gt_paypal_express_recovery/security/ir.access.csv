@@ -1,0 +1,8 @@
+id,name,model_id,group_id/id,operation,domain
+viewer,Read PayPal recovery,gt.paypal.recovery,group_viewer,r,
+company,PayPal company isolation,gt.paypal.recovery,,crud,"[('company_id', 'in', company_ids)]"
+viewer_attempt,Read PayPal recovery_attempt,gt.paypal.recovery.attempt,group_viewer,r,
+company_attempt,PayPal company isolation_attempt,gt.paypal.recovery.attempt,,crud,"[('company_id', 'in', company_ids)]"
+viewer_event,Read PayPal recovery_event,gt.paypal.recovery.event,group_viewer,r,
+company_event,PayPal company isolation_event,gt.paypal.recovery.event,,crud,"[('company_id', 'in', company_ids)]"
+manager_owner,Assign recovery owner,gt.paypal.recovery,group_manager,ru,

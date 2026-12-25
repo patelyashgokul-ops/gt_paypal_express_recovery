@@ -16,7 +16,7 @@
     "depends": ["payment", "payment_paypal", "sale", "website", "website_sale"],
     "data": [
         "security/security.xml",
-        "security/ir.model.access.csv",
+        "security/ir.access.csv",
         "views/recovery.xml",
         "views/native.xml",
         "views/menus.xml",
