@@ -1,0 +1,22 @@
+<odoo>
+    <record id="action_0" model="ir.actions.act_window">
+        <field name="name">Recovery Workbench</field>
+        <field name="res_model">gt.paypal.recovery</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <record id="action_1" model="ir.actions.act_window">
+        <field name="name">Payment Exceptions</field>
+        <field name="res_model">gt.paypal.recovery</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('state', 'in', ['manual_review', 'failed'])]</field>
+    </record>
+    <record id="action_2" model="ir.actions.act_window">
+        <field name="name">Recovery History</field>
+        <field name="res_model">gt.paypal.recovery.attempt</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_recovery" name="PayPal Recovery" parent="website.menu_website_configuration" groups="group_viewer" sequence="35"/>
+    <menuitem id="menu_0" name="Recovery Workbench" parent="menu_recovery" action="action_0" groups="group_viewer" sequence="1"/>
+    <menuitem id="menu_1" name="Payment Exceptions" parent="menu_recovery" action="action_1" groups="group_viewer" sequence="2"/>
+    <menuitem id="menu_2" name="Recovery History" parent="menu_recovery" action="action_2" groups="group_viewer" sequence="3"/>
+</odoo>

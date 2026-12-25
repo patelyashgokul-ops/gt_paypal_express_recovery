@@ -94,6 +94,16 @@ class Recovery(models.Model):
     _retries = models.Constraint("CHECK(retry_count >= 0)")
     _phase_one = models.Constraint("CHECK(state IN ('awaiting_payment', 'manual_review'))")
 
+    def write(self, vals):
+        if (set(vals) != {"responsible_user_id"}
+                or not self.env.user.has_group("gt_paypal_express_recovery.group_manager")):
+            return super().write(vals)
+        self.check_access("write")
+        owner = self.env["res.users"].browse(vals["responsible_user_id"])
+        if owner and (owner.share or any(c.company_id not in owner.company_ids for c in self)):
+            raise ValidationError(self.env._("Choose an internal user of the case company."))
+        return self._update_snapshot(vals)
+
     @api.constrains("transaction_id", "sale_order_id", "provider_id", "company_id",
                     "website_id", "currency_id", "expected_amount", "transaction_reference",
                     "environment", "merchant_identity")

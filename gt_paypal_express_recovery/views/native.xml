@@ -1,0 +1,73 @@
+<odoo>
+    <record id="provider_form" model="ir.ui.view">
+        <field name="name">payment.provider.paypal.recovery</field>
+        <field name="model">payment.provider</field>
+        <field name="inherit_id" ref="payment_paypal.payment_provider_form"/>
+        <field name="arch" type="xml">
+            <notebook position="inside">
+                <page string="PayPal Recovery" name="gt_recovery" invisible="code != 'paypal'" groups="base.group_system">
+                    <div class="alert alert-info" role="alert">
+                        Track new full payments for one website order through PayPal wallet redirect.
+                        A connected seller account is required. Disabling tracking preserves history.
+                        Automatic capture is opt-in. Verification, capture, retries and notifications
+                        are saved preferences only and do not run in this version.
+                    </div>
+                    <group>
+                        <group string="Wallet checkout">
+                            <field name="gt_recovery_enabled"/>
+                            <field name="gt_recovery_user_id" options="{'no_create': True}"/>
+                        </group>
+                        <group string="Automation preferences" invisible="not gt_recovery_enabled">
+                            <field name="gt_recovery_verify"/>
+                            <field name="gt_recovery_capture"/>
+                            <field name="gt_recovery_age"/>
+                            <field name="gt_recovery_limit"/>
+                            <field name="gt_recovery_batch"/>
+                            <field name="gt_recovery_notify"/>
+                        </group>
+                    </group>
+                </page>
+            </notebook>
+        </field>
+    </record>
+    <record id="payment_transaction_recovery" model="ir.ui.view">
+        <field name="name">payment.transaction.paypal.recovery</field>
+        <field name="model">payment.transaction</field>
+        <field name="inherit_id" ref="payment.payment_transaction_form"/>
+        <field name="arch" type="xml">
+            <notebook position="inside">
+                <page string="PayPal Recovery" name="gt_recovery" groups="gt_paypal_express_recovery.group_viewer" invisible="not gt_recovery_ids">
+                    <field name="gt_recovery_ids" readonly="1">
+                        <list create="0" delete="0" edit="0">
+                            <field name="transaction_reference"/>
+                            <field name="environment"/>
+                            <field name="paypal_order_id"/>
+                            <field name="paypal_capture_id"/>
+                            <field name="state" widget="badge"/>
+                        </list>
+                    </field>
+                </page>
+            </notebook>
+        </field>
+    </record>
+    <record id="sale_order_recovery" model="ir.ui.view">
+        <field name="name">sale.order.paypal.recovery</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <notebook position="inside">
+                <page string="PayPal Recovery" name="gt_recovery" groups="gt_paypal_express_recovery.group_viewer" invisible="not gt_recovery_ids">
+                    <field name="gt_recovery_ids" readonly="1">
+                        <list create="0" delete="0" edit="0">
+                            <field name="transaction_reference"/>
+                            <field name="environment"/>
+                            <field name="paypal_order_id"/>
+                            <field name="paypal_capture_id"/>
+                            <field name="state" widget="badge"/>
+                        </list>
+                    </field>
+                </page>
+            </notebook>
+        </field>
+    </record>
+</odoo>

@@ -34,7 +34,7 @@ class PaymentProvider(models.Model):
     def _check_recovery_settings(self):
         for provider in self.sudo():
             if provider.code != "paypal" and any(
-                provider[key] != value for key, value in DEFAULTS.items()
+                (provider[key] or False) != value for key, value in DEFAULTS.items()
             ):
                 raise ValidationError(self.env._("Recovery settings require native PayPal."))
             if not (1 <= provider.gt_recovery_age <= 43200
