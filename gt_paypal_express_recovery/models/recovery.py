@@ -1,5 +1,8 @@
 import hashlib
 import json
+from math import isfinite
+
+from psycopg2.errors import UniqueViolation
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
@@ -151,13 +154,25 @@ class Recovery(models.Model):
             self._transition("manual_review", "capture_conflict")
             return
         amount = capture.get("amount") or {}
+        try:
+            value = float(amount.get("value"))
+        except (ValueError, TypeError, OverflowError):
+            value = None
         if (amount.get("currency_code") != self.currency_id.name
-                or amount.get("value") is None
-                or self.currency_id.compare_amounts(float(amount["value"]), self.expected_amount)
+                or value is None or not isfinite(value)
+                or self.currency_id.compare_amounts(value, self.expected_amount)
                 or capture.get("final_capture") is False):
             self._transition("manual_review", "amount_mismatch")
             return
         if not self.paypal_capture_id:
-            self._update_snapshot({
-                "paypal_capture_id": capture_id, "provider_capture_status": capture.get("status"),
-            })
+            # Preserve the native payment.data queue even on a concurrent identity collision.
+            try:
+                with self.env.cr.savepoint():
+                    self._update_snapshot({
+                        "paypal_capture_id": capture_id, "provider_capture_status": capture.get("status"),
+                    })
+                    self.flush_recordset(["paypal_capture_id"])
+            except UniqueViolation as exc:
+                if exc.diag.constraint_name != self._capture_identity.full_name(self):
+                    raise
+                self._transition("manual_review", "capture_conflict")

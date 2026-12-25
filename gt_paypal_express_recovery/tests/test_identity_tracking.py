@@ -1,6 +1,6 @@
 from psycopg2 import IntegrityError
 
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import tagged
 from odoo.tools import mute_logger
 from odoo.addons.payment import utils
@@ -17,8 +17,9 @@ class TestIdentity(RecoveryCommon):
         self.assertEqual(case.expected_amount, tx.amount)
         self.assertEqual(case.capture_request_id, utils.generate_idempotency_key(tx, "capture_order"))
         self.assertEqual(case.merchant_identity, "SELLER01")
-        with self.assertRaises(ValidationError):
-            tx._paypal_create_order()
+        with self.assertRaises(UserError):
+            tx._get_processing_values()
+        self.assertEqual(tx.state, "draft")
         self.assertEqual(self.api_mock.call_count, 1)
         self.assertEqual(self.cases.search([("transaction_id", "=", tx.id)]), case)
 
@@ -45,8 +46,15 @@ class TestIdentity(RecoveryCommon):
         self.capture(case)
         self.env.flush_all()
         with self.assertRaises(IntegrityError), self.env.cr.savepoint():
-            self.capture(other)
+            other._update_snapshot({"paypal_capture_id": case.paypal_capture_id})
             self.env.flush_all()
+        self.capture(other)
+        self.assertFalse(other.paypal_capture_id)
+        self.assertEqual(other.state, "manual_review")
+        self.assertEqual(other.exception_code, "capture_conflict")
+        self.assertTrue(self.env["payment.data"].sudo().search_count([
+            ("transaction_id", "=", other.transaction_id.id),
+        ]))
 
     def test_14_scope(self):
         sandbox = self.track()

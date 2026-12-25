@@ -1,5 +1,5 @@
 from odoo import api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 from odoo.addons.payment import utils
 
 from .recovery import VIEWER
@@ -26,12 +26,15 @@ class PaymentTransaction(models.Model):
             return super()._paypal_create_order(payload=payload)
         tx = self.sudo()
         if tx.gt_recovery_ids:
-            raise ValidationError(self.env._("This checkout already has a PayPal order."))
+            # Native rendering translates ValidationError into a payment error.
+            raise UserError(self.env._("This checkout already has a PayPal order."))
         order = tx.sale_order_ids
-        if (tx.provider_reference or tx.state != "draft" or len(order) != 1
+        if (tx.provider_reference or tx.is_live != tx.provider_id.is_live
+                or tx.state != "draft" or len(order) != 1
                 or not order.website_id or order.state not in ("draft", "sent")
                 or order.company_id != tx.company_id or order.website_id.company_id != tx.company_id
                 or order.currency_id != tx.currency_id or tx.amount <= 0
+                or not tx.currency_id.is_zero(order.amount_paid)
                 or tx.currency_id.compare_amounts(order.amount_total, tx.amount)
                 or any(order[field] for field in ("is_subscription", "subscription_id")
                        if field in order._fields)):
@@ -71,20 +74,22 @@ class PaymentTransaction(models.Model):
 
     def _record(self, payment_data):
         result = super()._record(payment_data)
-        if payment_data and payment_data.get("txn_type") == "CAPTURE" and self._gt_wallet_scope():
+        if (self.provider_code == "paypal" and isinstance(payment_data, dict)
+                and payment_data.get("txn_type") == "CAPTURE" and self._gt_wallet_scope()):
             case = self.sudo().gt_recovery_ids
             units = payment_data.get("purchase_units") or []
-            if case and len(units) == 1 and units[0].get("reference_id") == case.transaction_reference:
+            if (case and self.provider_reference == case.paypal_order_id and len(units) == 1
+                    and units[0].get("reference_id") == case.transaction_reference):
                 captures = units[0].get("payments", {}).get("captures", [])
                 if len(captures) == 1 and captures[0].get("id") == payment_data.get("id"):
                     case._observe_capture(captures[0])
         return result
 
-    @api.constrains("provider_id", "sale_order_ids", "currency_id", "reference", "amount")
+    @api.constrains("provider_id", "sale_order_ids", "currency_id", "reference", "amount", "is_live")
     def _check_gt_origin(self):
         for tx in self.sudo().filtered("gt_recovery_ids"):
             case = tx.gt_recovery_ids
             if (tx.provider_id != case.provider_id or tx.sale_order_ids != case.sale_order_id
                     or tx.currency_id != case.currency_id or tx.reference != case.transaction_reference
-                    or tx.amount != case.expected_amount):
+                    or tx.is_live != (case.environment == "live") or tx.amount != case.expected_amount):
                 raise ValidationError(self.env._("Cannot reassign a tracked payment."))
