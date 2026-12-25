@@ -1,4 +1,5 @@
 from odoo.exceptions import ValidationError
+from odoo.fields import Command
 from odoo.tests import tagged
 
 from .common import CASE, MODULE, RecoveryCommon
@@ -37,7 +38,6 @@ class TestFoundation(RecoveryCommon):
 
     def test_31_32_views_and_menus(self):
         viewer = self.user("viewer")
-        from odoo.fields import Command
         self.admin_user.group_ids = [Command.link(self.env.ref(MODULE + ".group_viewer").id)]
         menus = self.env["ir.ui.menu"].with_user(viewer)._visible_menu_ids()
         for i in range(3):

@@ -58,6 +58,26 @@ class TestNative(RecoveryCommon):
         self.assertFalse(tx.gt_recovery_ids)
         self.api_mock.assert_not_called()
 
+    def test_missing_identity_and_legacy(self):
+        self.paypal.gt_recovery_enabled = True
+        tx = self.wallet()
+        self.paypal.paypal_account_id = False
+        self.checkout(tx)
+        self.assertFalse(tx.gt_recovery_ids)
+        self.paypal.paypal_account_id = "SELLER01"
+        tx._record({"id": "AMBIGUOUS", "status": "APPROVED", "txn_type": "CAPTURE"})
+        self.assertFalse(tx.gt_recovery_ids)
+
+    def test_disabled_after_creation(self):
+        case = self.track()
+        self.paypal.gt_recovery_enabled = False
+        self.capture(case)
+        self.assertFalse(case.paypal_capture_id)
+        self.assertEqual(case.paypal_order_id, "ORDER01")
+        self._run_processing()
+        self.assertEqual(case.transaction_id.state, "done")
+        self.assertEqual(case.transaction_id.provider_reference, "CAP01")
+
     def test_verified_callback_only(self):
         case = self.track()
         controller = RecoveryPaypalController()

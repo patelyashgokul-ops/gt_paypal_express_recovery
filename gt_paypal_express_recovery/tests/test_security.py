@@ -1,5 +1,8 @@
+from psycopg2 import IntegrityError
+
 from odoo.exceptions import AccessError
 from odoo.tests import tagged
+from odoo.tools import mute_logger
 
 from .common import CASE, RecoveryCommon
 
@@ -37,6 +40,7 @@ class TestSecurity(RecoveryCommon):
         with self.assertRaises(AccessError):
             case.with_user(viewer).write({"responsible_user_id": viewer.id})
 
+    @mute_logger("odoo.sql_db")
     def test_21_companies(self):
         other = self._create_company()
         site = self.env["website"].sudo().create({"name": "Second", "company_id": other.id})
@@ -46,6 +50,14 @@ class TestSecurity(RecoveryCommon):
         self.assertTrue(provider)
         case = self.track(provider=provider, order=self.sale(site))
         self.assertEqual(case.company_id, other)
+        self.assertNotEqual(case.provider_id, self.paypal)
+        with self.assertRaises(IntegrityError), self.env.cr.savepoint():
+            self.track(case.paypal_order_id)
+        first = self.track("OTHER-ORDER")
+        self.capture(first)
+        self.capture(case)
+        self.assertFalse(case.paypal_capture_id)
+        self.assertEqual(case.exception_code, "capture_conflict")
         viewer = self.user("viewer")
         multi = self.user("manager", other)
         for record in (case, *self.history(case)):
