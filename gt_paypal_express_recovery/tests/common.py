@@ -23,6 +23,9 @@ class RecoveryCommon(PaypalCommon):
 
     def setUp(self):
         super().setUp()
+        token = patch("odoo.addons.payment.utils.generate_access_token", self._generate_test_access_token)
+        token.start()
+        self.addCleanup(token.stop)
         mock = patch.object(self.registry["payment.provider"], "_send_api_request", autospec=True)
         self.api_mock = mock.start()
         self.addCleanup(mock.stop)

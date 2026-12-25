@@ -37,6 +37,8 @@ class TestFoundation(RecoveryCommon):
 
     def test_31_32_views_and_menus(self):
         viewer = self.user("viewer")
+        from odoo.fields import Command
+        self.admin_user.group_ids = [Command.link(self.env.ref(MODULE + ".group_viewer").id)]
         menus = self.env["ir.ui.menu"].with_user(viewer)._visible_menu_ids()
         for i in range(3):
             menu = self.env.ref(f"{MODULE}.menu_{i}")
@@ -50,8 +52,8 @@ class TestFoundation(RecoveryCommon):
         for name, view in (("payment.provider", "payment.payment_provider_form"),
                            ("payment.transaction", "payment.payment_transaction_form"),
                            ("sale.order", "sale.view_order_form")):
-            arch = self.env[name].get_view(self.env.ref(view).id, "form")["arch"]
-            self.assertIn("gt_recovery", arch)
+            arch = self.env[name].with_user(self.admin_user).get_view(self.env.ref(view).id, "form")["arch"]
+            self.assertIn("gt_recovery", arch, name)
 
     def test_35_no_jobs(self):
         self.assertFalse(self.env["ir.model.data"].search_count([
